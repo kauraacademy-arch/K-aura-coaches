@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>K-Aura Coaches</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Raleway:ital,wght@0,100..900;1,100..900&family=Roboto:ital,wght@0,100..900;1,100..900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    
+    <style>
+        :root {
+            --bg: #07070e; --bg2: #0e0e1a; --card: #131325; --card-hover: #1a1a35;
+            --purple: #8B5CF6; --purple-light: #A78BFA; --purple-dark: #6D28D9;
+            --purple-glow: rgba(139, 92, 246, 0.25); --text: #f0f0f5; --text-muted: #8888a8;
+            --border: #2a2a45; --danger: #ef4444; --success: #22c55e; --warning: #f59e0b;
+            --font-display: 'Raleway', sans-serif; --font-body: 'Roboto', sans-serif;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: var(--font-body); background: var(--bg); color: var(--text); min-height: 100vh; overflow-x: hidden; }
+        .bg-orbs { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+        .bg-orbs .orb { position: absolute; border-radius: 50%; filter: blur(100px); opacity: 0.15; }
+        .bg-orbs .orb1 { width: 500px; height: 500px; background: var(--purple-dark); top: -100px; right: -100px; animation: orbFloat1 20s ease-in-out infinite; }
+        .bg-orbs .orb2 { width: 400px; height: 400px; background: var(--purple); bottom: -50px; left: -50px; animation: orbFloat2 25s ease-in-out infinite; }
+        .bg-orbs .orb3 { width: 300px; height: 300px; background: #4c1d95; top: 50%; left: 50%; animation: orbFloat3 18s ease-in-out infinite; }
+        @keyframes orbFloat1 { 0%,100%{transform:translate(0,0)} 50%{transform:translate(-80px,80px)} }
+        @keyframes orbFloat2 { 0%,100%{transform:translate(0,0)} 50%{transform:translate(60px,-60px)} }
+        @keyframes orbFloat3 { 0%,100%{transform:translate(-50%,-50%)} 50%{transform:translate(-30%,-70%)} }
+
+        #loadingPage { position: fixed; inset: 0; z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--bg); }
+        .loader-ring { width: 60px; height: 60px; border: 3px solid var(--border); border-top-color: var(--purple); border-radius: 50%; animation: spin 0.8s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .loader-text { margin-top: 20px; font-family: var(--font-display); font-size: 1.1rem; color: var(--purple-light); }
+
+        #loginPage, #setupPage { display: none; position: relative; z-index: 1; min-height: 100vh; padding: 20px; flex-direction: column; align-items: center; justify-content: center; }
+        #loginPage.active, #setupPage.active { display: flex; }
+        .login-card, .setup-card { background: rgba(19, 19, 37, 0.85); backdrop-filter: blur(20px); border: 1px solid var(--border); border-radius: 20px; padding: 40px 32px; width: 100%; max-width: 420px; text-align: center; }
+        .setup-card { border-color: var(--purple-dark); max-width: 480px; }
+        .login-logo { width: 120px; height: 120px; border-radius: 20px; object-fit: cover; margin: 0 auto 16px; display: block; border: 2px solid var(--purple-dark); }
+        .login-title { font-family: var(--font-display); font-size: 1.8rem; font-weight: 800; background: linear-gradient(135deg, var(--purple-light), var(--purple)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; margin-bottom: 4px; }
+        .login-subtitle { color: var(--text-muted); font-size: 0.85rem; margin-bottom: 28px; }
+        .form-group { margin-bottom: 16px; text-align: right; }
+        .form-group label { display: block; font-size: 0.82rem; color: var(--text-muted); margin-bottom: 6px; }
+        .form-input { width: 100%; padding: 12px 14px; background: var(--bg2); border: 1px solid var(--border); border-radius: 10px; color: var(--text); font-family: var(--font-body); font-size: 0.95rem; outline: none; transition: border-color 0.3s, box-shadow 0.3s; }
+        .form-input:focus { border-color: var(--purple); box-shadow: 0 0 0 3px var(--purple-glow); }
+        .form-input::placeholder { color: #555; }
+        .form-select { appearance: none; }
+        .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 24px; border: none; border-radius: 10px; font-family: var(--font-display); font-size: 0.95rem; font-weight: 600; cursor: pointer; transition: all 0.3s; text-decoration: none; }
+        .btn-primary { background: linear-gradient(135deg, var(--purple-dark), var(--purple)); color: #fff; width: 100%; }
+        .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 8px 25px var(--purple-glow); }
+        .btn-danger { background: rgba(239,68,68,0.15); color: var(--danger); border: 1px solid rgba(239,68,68,0.3); }
+        .btn-danger:hover { background: rgba(239,68,68,0.25); }
+        .btn-success { background: rgba(34,197,94,0.15); color: var(--success); border: 1px solid rgba(34,197,94,0.3); }
+        .btn-success:hover { background: rgba(34,197,94,0.25); }
+        .btn-ghost { background: transparent; color: var(--purple-light); border: 1px solid var(--border); }
+        .btn-ghost:hover { background: rgba(139,92,246,0.1); }
+        .btn-sm { padding: 8px 14px; font-size: 0.82rem; border-radius: 8px; }
+        .login-error, .setup-error { background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.3); color: var(--danger); padding: 10px 14px; border-radius: 10px; font-size: 0.85rem; margin-bottom: 16px; display: none; }
+        .login-error.show, .setup-error.show { display: block; }
+        .setup-badge { display: inline-block; background: var(--purple-glow); color: var(--purple-light); padding: 6px 16px; border-radius: 20px; font-size: 0.78rem; margin-bottom: 16px; border: 1px solid rgba(139,92,246,0.3); }
+
+        #appPage { display: none; position: relative; z-index: 1; min-height: 100vh; }
+        #appPage.active { display: flex; }
+        .sidebar { width: 260px; min-height: 100vh; background: rgba(13, 13, 26, 0.95); backdrop-filter: blur(10px); border-left: 1px solid var(--border); padding: 20px 0; display: flex; flex-direction: column; position: fixed; right: 0; top: 0; z-index: 100; transition: transform 0.3s; }
+        .sidebar-brand { padding: 0 20px 20px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 12px; }
+        .sidebar-logo { width: 44px; height: 44px; border-radius: 10px; object-fit: cover; border: 1px solid var(--purple-dark); }
+        .sidebar-brand-text h2 { font-family: var(--font-display); font-size: 1rem; font-weight: 800; color: var(--text); }
+        .sidebar-brand-text span { font-size: 0.7rem; color: var(--text-muted); }
+        .sidebar-nav { flex: 1; padding: 16px 12px; display: flex; flex-direction: column; gap: 4px; }
+        .nav-item { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 10px; color: var(--text-muted); cursor: pointer; transition: all 0.2s; font-size: 0.9rem; }
+        .nav-item:hover { background: rgba(139,92,246,0.08); color: var(--text); }
+        .nav-item.active { background: rgba(139,92,246,0.15); color: var(--purple-light); border: 1px solid rgba(139,92,246,0.2); }
+        .nav-item i { width: 20px; text-align: center; font-size: 1rem; }
+        .sidebar-footer { padding: 12px 16px; border-top: 1px solid var(--border); }
+        .sidebar-user { display: flex; align-items: center; gap: 10px; padding: 8px 0; font-size: 0.82rem; }
+        .sidebar-user-avatar { width: 36px; height: 36px; border-radius: 50%; background: linear-gradient(135deg, var(--purple-dark), var(--purple)); display: flex; align-items: center; justify-content: center; font-family: var(--font-display); font-weight: 700; font-size: 0.85rem; }
+        .sidebar-user-info span { display: block; }
+        .sidebar-user-info .user-name { color: var(--text); font-weight: 600; }
+        .sidebar-user-info .user-role { color: var(--purple-light); font-size: 0.72rem; }
+        .mobile-menu-btn { display: none; position: fixed; top: 16px; right: 16px; z-index: 200; width: 44px; height: 44px; border-radius: 12px; background: var(--card); border: 1px solid var(--border); color: var(--text); font-size: 1.2rem; cursor: pointer; align-items: center; justify-content: center; }
+        .sidebar-overlay { display: none; position: fixed; inset: 0; z-index: 99; background: rgba(0,0,0,0.6); }
+        .main-content { flex: 1; margin-right: 260px; padding: 24px; min-height: 100vh; }
+        .page-header { margin-bottom: 28px; }
+        .page-header h1 { font-family: var(--font-display); font-size: 1.6rem; font-weight: 800; margin-bottom: 4px; }
+        .page-header p { color: var(--text-muted); font-size: 0.88rem; }
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-bottom: 28px; }
+        .stat-card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 20px; transition: all 0.3s; }
+        .stat-card:hover { border-color: var(--purple-dark); transform: translateY(-2px); box-shadow: 0 8px 30px rgba(0,0,0,0.3); }
+        .stat-card .stat-icon { width: 42px; height: 42px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 1.1rem; margin-bottom: 12px; }
+        .stat-card .stat-value { font-family: var(--font-display); font-size: 1.8rem; font-weight: 800; margin-bottom: 2px; }
+        .stat-card .stat-label { color: var(--text-muted); font-size: 0.82rem; }
+        .materials-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+        .material-card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; transition: all 0.3s; }
+        .material-card:hover { border-color: var(--purple-dark); box-shadow: 0 8px 30px rgba(0,0,0,0.3); }
+        .material-thumb { height: 160px; background: var(--bg2); display: flex; align-items: center; justify-content: center; position: relative; overflow: hidden; }
+        .material-thumb i { font-size: 3rem; color: var(--purple); }
+        .material-thumb .type-badge { position: absolute; top: 10px; left: 10px; padding: 4px 10px; border-radius: 6px; font-size: 0.72rem; font-weight: 600; }
+        .type-badge.video { background: rgba(139,92,246,0.2); color: var(--purple-light); }
+        .type-badge.pdf { background: rgba(239,68,68,0.2); color: #f87171; }
+        .type-badge.image { background: rgba(34,197,94,0.2); color: #4ade80; }
+        .material-info { padding: 16px; }
+        .material-info h3 { font-family: var(--font-display); font-size: 1rem; font-weight: 700; margin-bottom: 6px; }
+        .material-meta { display: flex; align-items: center; gap: 12px; font-size: 0.78rem; color: var(--text-muted); }
+        .material-actions { padding: 12px 16px; border-top: 1px solid var(--border); display: flex; gap: 8px; }
+        .coaches-table-wrap { background: var(--card); border: 1px solid var(--border); border-radius: 14px; overflow-x: auto; }
+        .coaches-table { width: 100%; border-collapse: collapse; min-width: 700px; }
+        .coaches-table th { padding: 14px 16px; text-align: right; font-size: 0.8rem; color: var(--text-muted); font-weight: 600; border-bottom: 1px solid var(--border); background: rgba(0,0,0,0.2); }
+        .coaches-table td { padding: 14px 16px; border-bottom: 1px solid var(--border); font-size: 0.88rem; }
+        .coaches-table tr:last-child td { border-bottom: none; }
+        .coaches-table tr:hover td { background: rgba(139,92,246,0.04); }
+        .status-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-left: 6px; }
+        .status-dot.online { background: var(--success); box-shadow: 0 0 6px var(--success); }
+        .status-dot.offline { background: #555; }
+        .status-dot.deactivated { background: var(--danger); }
+        .coach-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+        
+        .chat-container { background: var(--card); border: 1px solid var(--border); border-radius: 14px; height: calc(100vh - 160px); display: flex; flex-direction: column; overflow: hidden; }
+        .chat-header { padding: 16px 20px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 10px; }
+        .chat-header i { color: var(--purple-light); }
+        .chat-header h3 { font-family: var(--font-display); font-size: 1rem; font-weight: 700; }
+        .chat-messages { flex: 1; overflow-y: auto; padding: 16px 20px; display: flex; flex-direction: column; gap: 12px; }
+        .chat-msg { max-width: 75%; padding: 10px 14px; border-radius: 14px; font-size: 0.9rem; line-height: 1.5; position: relative; }
+        .chat-msg.mine { align-self: flex-start; background: linear-gradient(135deg, var(--purple-dark), var(--purple)); color: #fff; border-bottom-right-radius: 4px; }
+        .chat-msg.other { align-self: flex-end; background: var(--bg2); color: var(--text); border-bottom-left-radius: 4px; }
+        .chat-msg .msg-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+        .chat-msg .msg-sender { font-size: 0.75rem; font-weight: 700; opacity: 0.9; }
+        .chat-msg .msg-delete-btn { background: none; border: none; color: inherit; opacity: 0.5; cursor: pointer; font-size: 0.75rem; padding: 2px 4px; }
+        .chat-msg .msg-delete-btn:hover { opacity: 1; color: var(--danger); }
+        .chat-msg .msg-time { font-size: 0.65rem; opacity: 0.6; margin-top: 4px; text-align: left; }
+        
+        .chat-input-area { padding: 12px 16px; border-top: 1px solid var(--border); display: flex; gap: 10px; }
+        .chat-input-area input { flex: 1; padding: 12px 16px; background: var(--bg2); border: 1px solid var(--border); border-radius: 10px; color: var(--text); font-family: var(--font-body); font-size: 0.9rem; outline: none; }
+        .chat-input-area input:focus { border-color: var(--purple); }
+        .upload-section { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 24px; margin-bottom: 24px; }
+        .upload-zone { border: 2px dashed var(--border); border-radius: 12px; padding: 40px 20px; text-align: center; cursor: pointer; transition: all 0.3s; }
+        .upload-zone:hover, .upload-zone.dragover { border-color: var(--purple); background: rgba(139,92,246,0.05); }
+        .upload-zone i { font-size: 2.5rem; color: var(--purple); margin-bottom: 12px; }
+        .upload-zone p { color: var(--text-muted); font-size: 0.88rem; }
+        .upload-zone .browse-link { color: var(--purple-light); font-weight: 600; }
+        .progress-bar-wrap { margin-top: 16px; display: none; }
+        .progress-bar-wrap.active { display: block; }
+        .progress-bar { height: 6px; background: var(--bg2); border-radius: 3px; overflow: hidden; }
+        .progress-bar-fill { height: 100%; background: linear-gradient(90deg, var(--purple-dark), var(--purple)); border-radius: 3px; transition: width 0.3s; width: 0%; }
+        .progress-text { font-size: 0.78rem; color: var(--text-muted); margin-top: 6px; }
+        .modal-overlay { display: none; position: fixed; inset: 0; z-index: 500; background: rgba(0,0,0,0.7); align-items: center; justify-content: center; padding: 20px; }
+        .modal-overlay.active { display: flex; }
+        .modal-box { background: var(--card); border: 1px solid var(--border); border-radius: 18px; width: 100%; max-width: 560px; max-height: 90vh; overflow-y: auto; }
+        .modal-header { padding: 20px 24px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+        .modal-header h3 { font-family: var(--font-display); font-size: 1.1rem; font-weight: 700; }
+        .modal-close { width: 32px; height: 32px; border-radius: 8px; background: transparent; border: 1px solid var(--border); color: var(--text-muted); cursor: pointer; font-size: 0.9rem; display: flex; align-items: center; justify-content: center; transition: all 0.2s; }
+        .modal-close:hover { background: rgba(239,68,68,0.1); color: var(--danger); }
+        .modal-body { padding: 24px; }
+        #toastContainer { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); z-index: 9999; display: flex; flex-direction: column; gap: 8px; align-items: center; }
+        .toast { padding: 12px 20px; border-radius: 10px; font-size: 0.88rem; font-weight: 500; transform: translateY(-20px); opacity: 0; transition: all 0.3s; white-space: nowrap; }
+        .toast.show { transform: translateY(0); opacity: 1; }
+        .toast-success { background: rgba(34,197,94,0.15); color: var(--success); border: 1px solid rgba(34,197,94,0.3); }
+        .toast-error { background: rgba(239,68,68,0.15); color: var(--danger); border: 1px solid rgba(239,68,68,0.3); }
+        .toast-info { background: rgba(139,92,246,0.15); color: var(--purple-light); border: 1px solid rgba(139,92,246,0.3); }
+        .viewers-list { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+        .viewer-item { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; background: var(--bg2); border-radius: 8px; }
+        .viewer-item .v-name { font-size: 0.88rem; }
+        .viewer-item .v-time { font-size: 0.75rem; color: var(--text-muted); }
+        .not-viewed-item { padding: 10px 14px; background: rgba(239,68,68,0.05); border: 1px solid rgba(239,68,68,0.1); border-radius: 8px; font-size: 0.88rem; color: var(--text-muted); }
+        .video-player-wrap { width: 100%; border-radius: 12px; overflow: hidden; background: #000; margin-bottom: 12px; }
+        .video-player-wrap video { width: 100%; display: block; max-height: 70vh; }
+        .pdf-embed { width: 100%; height: 70vh; border: none; border-radius: 12px; background: #525659; }
+        .image-viewer-wrap { width: 100%; text-align: center; background: var(--bg2); border-radius: 12px; padding: 20px; margin-bottom: 12px; }
+        .image-viewer-wrap img { max-width: 100%; max-height: 65vh; border-radius: 8px; }
+        .empty-state { text-align: center; padding: 60px 20px; color: var(--text-muted); }
+        .empty-state i { font-size: 3rem; margin-bottom: 16px; opacity: 0.3; }
+        .empty-state p { font-size: 0.95rem; }
+        .section-bar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; flex-wrap: wrap; gap: 12px; }
+        .file-selected-name { margin-top: 8px; font-size: 0.82rem; color: var(--purple-light); display: none; }
+        .file-selected-name.show { display: block; }
+        .online-count { font-size: 0.75rem; color: var(--success); display: flex; align-items: center; gap: 4px; }
+        
+        @media (max-width: 768px) {
+            .sidebar { transform: translateX(100%); width: 280px; }
+            .sidebar.open { transform: translateX(0); }
+            .sidebar-overlay.open { display: block; }
+            .mobile-menu-btn { display: flex; }
+            .main-content { margin-right: 0; padding: 16px; padding-top: 70px; }
+            .stats-grid { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
+            .materials-grid { grid-template-columns: 1fr; }
+            .chat-msg { max-width: 88%; }
+            .form-input, .form-select { font-size: 16px !important; }
+            .btn-sm { padding: 10px 14px; }
+            .modal-box { max-width: 95vw; max-height: 85vh; }
+            .pdf-embed, .image-viewer-wrap img { max-height: 50vh; }
+            .coaches-table-wrap { -webkit-overflow-scrolling: touch; }
+        }
+        .fade-in { animation: fadeIn 0.4s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: var(--bg2); }
+        ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+    </style>
+</head>
+<body>
+
+<div class="bg-orbs"><div class="orb orb1"></div><div class="orb orb2"></div><div class="orb orb3"></div></div>
+<div id="loadingPage"><div class="loader-ring"></div><div class="loader-text">K-Aura Coaches</div></div>
+
+<div id="loginPage">
+    <div class="login-card">
+        <img src="https://z-cdn-media.chatglm.cn/files/0b90d7e7-c765-4404-a87e-9c95d3295dd2.jpeg?auth_key=1881460349-d0d666513f08433792a24a4ba825a6e1-0-47111ed35de2b5dd2a08c68a2d8a8e9e" alt="K-Aura" class="login-logo" onerror="this.style.display='none'">
+        <h1 class="login-title">K-Aura Coaches</h1>
+        <p class="login-subtitle">منصة المدربين - أكاديمية كرة القدم</p>
+        <div id="loginError" class="login-error"></div>
+        <div class="form-group"><label>البريد الإلكتروني</label><input type="email" id="loginEmail" class="form-input" placeholder="coach@example.com" autocomplete="email"></div>
+        <div class="form-group"><label>كلمة المرور</label><input type="password" id="loginPassword" class="form-input" placeholder="********" autocomplete="current-password"></div>
+        <button class="btn btn-primary" onclick="handleLogin()"><i class="fas fa-sign-in-alt"></i> تسجيل الدخول</button>
+    </div>
+</div>
+
+<div id="setupPage">
+    <div class="setup-card">
+        <img src="https://z-cdn-media.chatglm.cn/files/0b90d7e7-c765-4404-a87e-9c95d3295dd2.jpeg?auth_key=1881460349-d0d666513f08433792a24a4ba825a6e1-0-47111ed35de2b5dd2a08c68a2d8a8e9e" alt="K-Aura" class="login-logo" onerror="this.style.display='none'">
+        <div class="setup-badge"><i class="fas fa-shield-alt"></i> إعداد أولي</div>
+        <h1 class="login-title">إنشاء حساب المدير</h1>
+        <p class="login-subtitle">أول حساب يتم إنشاؤه يكون المدير الرئيسي</p>
+        <div id="setupError" class="setup-error"></div>
+        <div class="form-group"><label>الاسم الكامل</label><input type="text" id="setupName" class="form-input" placeholder="الاسم الكامل"></div>
+        <div class="form-group"><label>البريد الإلكتروني</label><input type="email" id="setupEmail" class="form-input" placeholder="manager@gmail.com"></div>
+        <div class="form-group"><label>كلمة المرور (6 أحرف على الأقل)</label><input type="password" id="setupPassword" class="form-input" placeholder="********"></div>
+        <button class="btn btn-primary" onclick="handleSetup()"><i class="fas fa-user-shield"></i> إنشاء حساب المدير</button>
+    </div>
+</div>
+
+<div id="appPage">
+    <button class="mobile-menu-btn" onclick="toggleSidebar()"><i class="fas fa-bars"></i></button>
+    <div class="sidebar-overlay" id="sidebarOverlay" onclick="toggleSidebar()"></div>
+    <aside class="sidebar" id="sidebar">
+        <div class="sidebar-brand">
+            <img src="https://z-cdn-media.chatglm.cn/files/0b90d7e7-c765-4404-a87e-9c95d3295dd2.jpeg?auth_key=1881460349-d0d666513f08433792a24a4ba825a6e1-0-47111ed35de2b5dd2a08c68a2d8a8e9e" alt="K-Aura" class="sidebar-logo" onerror="this.src='data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 44 44%22><rect fill=%22%236D28D9%22 width=%2244%22 height=%2244%22 rx=%2210%22/><text x=%2222%22 y=%2228%22 text-anchor=%22middle%22 fill=%22white%22 font-size=%2218%22 font-weight=%22bold%22>K</text></svg>'">
+            <div class="sidebar-brand-text"><h2>K-Aura Coaches</h2><span>Football Academy</span></div>
+        </div>
+        <nav class="sidebar-nav" id="sidebarNav"></nav>
+        <div class="sidebar-footer">
+            <div class="sidebar-user">
+                <div class="sidebar-user-avatar" id="userAvatar"></div>
+                <div class="sidebar-user-info"><span class="user-name" id="userName"></span><span class="user-role" id="userRole"></span></div>
+            </div>
+            <button class="btn btn-ghost btn-sm" style="width:100%;margin-top:8px;display:none;" id="backupBtn" onclick="handleBackup()"><i class="fas fa-download"></i> نسخ احتياطي (ZIP)</button>
+            <button class="btn btn-ghost btn-sm" style="width:100%;margin-top:8px;" onclick="handleLogout()"><i class="fas fa-sign-out-alt"></i> تسجيل الخروج</button>
+        </div>
+    </aside>
+    <main class="main-content" id="mainContent">
+        <div id="dashboardView" class="view fade-in" style="display:none;"><div class="page-header"><h1>لوحة التحكم</h1><p>نظرة عامة على المنصة</p></div><div class="stats-grid" id="statsGrid"></div></div>
+        <div id="materialsView" class="view fade-in" style="display:none;">
+            <div class="page-header"><h1>المواد التدريبية</h1><p>إدارة الفيديوهات والملفات التدريبية</p></div>
+            <div class="upload-section" id="uploadSection" style="display:none;">
+                <h3 style="font-family:var(--font-display);font-size:1rem;font-weight:700;margin-bottom:16px;"><i class="fas fa-cloud-upload-alt" style="color:var(--purple-light);margin-left:6px;"></i> رفع مادة جديدة</h3>
+                <div class="form-group"><label>عنوان المادة</label><input type="text" id="materialTitle" class="form-input" placeholder="مثال: تدريبات الاستلام والتمرير"></div>
+                <div class="upload-zone" id="uploadZone" onclick="document.getElementById('fileInput').click()">
+                    <i class="fas fa-file-upload"></i><p>اسحب الملف هنا أو <span class="browse-link">اضغط للاختيار</span></p><p style="font-size:0.75rem;margin-top:6px;">فيديوهات، صور، أو ملفات PDF</p>
+                </div>
+                <input type="file" id="fileInput" style="display:none" accept="video/*,.pdf,application/pdf,image/*">
+                <div class="file-selected-name" id="fileName"></div>
+                <div class="progress-bar-wrap" id="progressWrap"><div class="progress-bar"><div class="progress-bar-fill" id="progressFill"></div></div><div class="progress-text" id="progressText">0%</div></div>
+                <button class="btn btn-primary" style="margin-top:16px;" onclick="handleUpload()" id="uploadBtn"><i class="fas fa-upload"></i> رفع المادة</button>
+            </div>
+            <div id="materialsList"></div>
+        </div>
+        <div id="coachesView" class="view fade-in" style="display:none;"><div class="page-header"><h1>إدارة المستخدمين</h1><p>متابعة المدربين والمديرين وتسجيلات الدخول</p></div><div class="section-bar"><button class="btn btn-primary btn-sm" onclick="showAddUserModal()"><i class="fas fa-user-plus"></i> إضافة مستخدم جديد</button></div><div id="coachesList"></div></div>
+        <div id="chatView" class="view fade-in" style="display:none;"><div class="chat-container"><div class="chat-header"><i class="fas fa-comments"></i><h3>محادثة المدربين</h3><div class="online-count" id="chatOnlineCount"></div></div><div class="chat-messages" id="chatMessages"></div><div class="chat-input-area"><input type="text" id="chatInput" placeholder="اكتب رسالة..." onkeydown="if(event.key==='Enter')sendMessage()"><button class="btn btn-primary btn-sm" onclick="sendMessage()"><i class="fas fa-paper-plane"></i></button></div></div></div>
+    </main>
+</div>
+
+<div class="modal-overlay" id="modalOverlay"><div class="modal-box" id="modalBox"><div class="modal-header"><h3 id="modalTitle"></h3><button class="modal-close" onclick="closeModal()"><i class="fas fa-times"></i></button></div><div class="modal-body" id="modalBody"></div></div></div>
+<div id="toastContainer"></div>
+
+<script>
+const firebaseConfig = {
+    apiKey: "AIzaSyAwx0-n5WHXu71E4x__Qk7zl479HqFl66U",
+    authDomain: "k-aura-coaches.firebaseapp.com",
+    projectId: "k-aura-coaches",
+    storageBucket: "k-aura-coaches.firebasestorage.app",
+    messagingSenderId: "1083309048685",
+    appId: "1:1083309048685:web:21d3bc990569abc5929064",
+    measurementId: "G-TGZB20J5LE"
+};
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db = firebase.firestore();
+
+let secondaryApp;
+try { secondaryApp = firebase.initializeApp(firebaseConfig, "Secondary"); } catch(e) { secondaryApp = firebase.app("Secondary"); }
+const secondaryAuth = secondaryApp.auth();
+
+const CLOUD_NAME = 'djd3kiswu'; 
+const UPLOAD_PRESET = 'k_aura_upload'; 
+
+let currentUserData = null;
+let currentView = '';
+let selectedFile = null;
+let chatUnsubscribe = null;
+let heartbeatInterval = null;
+let coachesUnsubscribe = null;
+let setupInProgress = false;
+
+function showToast(message, type = 'success') { const c = document.getElementById('toastContainer'); const t = document.createElement('div'); t.className = `toast toast-${type}`; t.textContent = message; c.appendChild(t); requestAnimationFrame(() => t.classList.add('show')); setTimeout(() => { t.classList.remove('show'); setTimeout(() => t.remove(), 300); }, 4500); }
+function openModal(title, bodyHTML) { document.getElementById('modalTitle').textContent = title; document.getElementById('modalBody').innerHTML = bodyHTML; document.getElementById('modalOverlay').classList.add('active'); }
+
+function closeModal() {
+    const modalBody = document.getElementById('modalBody');
+    const videos = modalBody.querySelectorAll('video');
+    videos.forEach(vid => {
+        vid.pause(); 
+        vid.removeAttribute('src'); 
+        vid.load(); 
+    });
+    modalBody.innerHTML = ''; 
+    document.getElementById('modalOverlay').classList.remove('active');
+}
+
+function showPage(pageId) { ['loadingPage','loginPage','setupPage','appPage'].forEach(id => { document.getElementById(id).classList.remove('active'); document.getElementById(id).style.display = 'none'; }); const el = document.getElementById(pageId); el.classList.add('active'); el.style.display = 'flex'; }
+function showView(viewId) { document.querySelectorAll('.view').forEach(v => v.style.display = 'none'); const view = document.getElementById(viewId); if(view) { view.style.display = 'block'; view.classList.add('fade-in'); } currentView = viewId; if(viewId !== 'chatView' && chatUnsubscribe) { chatUnsubscribe(); chatUnsubscribe = null; } if(viewId === 'chatView') startChatListener(); if(viewId === 'dashboardView') loadDashboard(); if(viewId === 'materialsView') loadMaterials(); if(viewId === 'coachesView') loadCoaches(); }
+function toggleSidebar() { document.getElementById('sidebar').classList.toggle('open'); document.getElementById('sidebarOverlay').classList.toggle('open'); }
+function formatDate(ts) { if(!ts) return '—'; const d = ts.toDate ? ts.toDate() : new Date(ts); return d.toLocaleDateString('ar-EG', { year:'numeric', month:'short', day:'numeric', hour:'2-digit', minute:'2-digit' }); }
+function isOnline(lastSeen) { if(!lastSeen) return false; const d = lastSeen.toDate ? lastSeen.toDate() : new Date(lastSeen); return (Date.now() - d.getTime()) < 3 * 60 * 1000; }
+function getInitials(name) { if(!name) return '?'; const p = name.trim().split(' '); return p.length >= 2 ? p[0][0] + p[1][0] : p[0][0]; }
+
+async function checkManagerExists() { 
+    try { 
+        const doc = await db.collection('app_config').doc('setup').get(); 
+        return doc.exists && doc.data().managerExists === true; 
+    } catch(e) { 
+        console.error("Check Manager Error:", e); 
+        return false; 
+    } 
+}
+
+async function handleLogin() { const email = document.getElementById('loginEmail').value.trim(); const password = document.getElementById('loginPassword').value; const errorEl = document.getElementById('loginError'); if(!email || !password) { errorEl.textContent = 'يرجى إدخال البريد الإلكتروني وكلمة المرور'; errorEl.classList.add('show'); return; } errorEl.classList.remove('show'); try { const uc = await auth.signInWithEmailAndPassword(email, password); const ud = await db.collection('users').doc(uc.user.uid).get(); if(!ud.exists) { await auth.signOut(); errorEl.textContent = 'غير مصرح لك — الحساب غير مسجل في النظام'; errorEl.classList.add('show'); return; } if(!ud.data().active) { await auth.signOut(); errorEl.textContent = 'غير مصرح لك — الحساب معطل من الإدارة'; errorEl.classList.add('show'); return; } } catch(e) { errorEl.textContent = 'غير مصرح لك — بيانات غير صحيحة'; errorEl.classList.add('show'); } }
+
+async function handleSetup() { const name = document.getElementById('setupName').value.trim(); const email = document.getElementById('setupEmail').value.trim(); const password = document.getElementById('setupPassword').value; const errorEl = document.getElementById('setupError'); if(!name || !email || !password) { errorEl.textContent = 'يرجى ملء جميع الحقول'; errorEl.classList.add('show'); return; } if(password.length < 6) { errorEl.textContent = 'كلمة المرور يجب أن تكون 6 أحرف على الأقل'; errorEl.classList.add('show'); return; } errorEl.classList.remove('show'); try { if(await checkManagerExists()) { errorEl.textContent = 'يوجد مدير بالفعل! لا يمكن إنشاء حساب جديد من هنا.'; errorEl.classList.add('show'); return; } setupInProgress = true; const uc = await auth.createUserWithEmailAndPassword(email, password); await db.collection('users').doc(uc.user.uid).set({ name, email, role: 'manager', active: true, createdAt: firebase.firestore.FieldValue.serverTimestamp(), lastSeen: firebase.firestore.FieldValue.serverTimestamp() }); await db.collection('app_config').doc('setup').set({ managerExists: true }); showToast('تم إنشاء حساب المدير بنجاح'); setupInProgress = false; } catch(e) { setupInProgress = false; errorEl.textContent = 'حدث خطأ: ' + e.message; errorEl.classList.add('show'); } }
+
+async function handleLogout() { try { if(auth.currentUser) await db.collection('users').doc(auth.currentUser.uid).update({ lastSeen: firebase.firestore.FieldValue.serverTimestamp() }); if(chatUnsubscribe) chatUnsubscribe(); if(coachesUnsubscribe) coachesUnsubscribe(); if(heartbeatInterval) clearInterval(heartbeatInterval); await auth.signOut(); } catch(e) {} }
+
+auth.onAuthStateChanged(async (user) => { 
+    if(user) { 
+        if(setupInProgress) return; 
+        try { 
+            const ud = await db.collection('users').doc(user.uid).get(); 
+            if(!ud.exists || !ud.data().active) { await auth.signOut(); showPage('loginPage'); return; } 
+            currentUserData = { uid: user.uid, ...ud.data() }; 
+            await db.collection('users').doc(user.uid).update({ lastSeen: firebase.firestore.FieldValue.serverTimestamp() }); 
+            heartbeatInterval = setInterval(async () => { try { await db.collection('users').doc(user.uid).update({ lastSeen: firebase.firestore.FieldValue.serverTimestamp() }); } catch(e) {} }, 60000); 
+            initApp(); 
+            showPage('appPage'); 
+            if(currentUserData.role === 'manager') showView('dashboardView');
+            else showView('materialsView');
+        } catch(e) { console.error("Auth Error:", e); showPage('loginPage'); } 
+    } else { 
+        currentUserData = null; 
+        if(await checkManagerExists()) showPage('loginPage'); 
+        else showPage('setupPage'); 
+    } 
+});
+
+function initApp() { document.getElementById('userAvatar').textContent = getInitials(currentUserData.name); document.getElementById('userName').textContent = currentUserData.name; document.getElementById('userRole').textContent = currentUserData.role === 'manager' ? 'مدير' : 'مدرب'; const nav = document.getElementById('sidebarNav'); let h = ''; if(currentUserData.role === 'manager') { h = `<div class="nav-item active" onclick="navigateTo('dashboardView',this)"><i class="fas fa-chart-pie"></i> لوحة التحكم</div><div class="nav-item" onclick="navigateTo('materialsView',this)"><i class="fas fa-play-circle"></i> المواد التدريبية</div><div class="nav-item" onclick="navigateTo('coachesView',this)"><i class="fas fa-users-cog"></i> إدارة المستخدمين</div><div class="nav-item" onclick="navigateTo('chatView',this)"><i class="fas fa-comments"></i> المحادثات</div>`; } else { h = `<div class="nav-item active" onclick="navigateTo('materialsView',this)"><i class="fas fa-play-circle"></i> المواد التدريبية</div><div class="nav-item" onclick="navigateTo('chatView',this)"><i class="fas fa-comments"></i> المحادثات</div>`; } nav.innerHTML = h; document.getElementById('uploadSection').style.display = currentUserData.role === 'manager' ? 'block' : 'none'; document.getElementById('backupBtn').style.display = currentUserData.role === 'manager' ? 'inline-flex' : 'none'; }
+function navigateTo(viewId, el) { document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active')); if(el) el.classList.add('active'); showView(viewId); document.getElementById('sidebar').classList.remove('open'); document.getElementById('sidebarOverlay').classList.remove('open'); }
+
+async function loadDashboard() { if(currentUserData.role !== 'manager') return; const grid = document.getElementById('statsGrid'); try { const cs = await db.collection('users').where('role','==','coach').get(); const ms = await db.collection('materials').get(); let oc=0,vc=0,pc=0,ic=0; cs.forEach(d => { if(d.data().active && isOnline(d.data().lastSeen))oc++; }); ms.forEach(d => { if(d.data().type==='video')vc++; if(d.data().type==='pdf')pc++; if(d.data().type==='image')ic++; }); grid.innerHTML = `<div class="stat-card"><div class="stat-icon" style="background:rgba(139,92,246,0.15);color:var(--purple-light);"><i class="fas fa-users"></i></div><div class="stat-value">${cs.size}</div><div class="stat-label">إجمالي المدربين</div></div><div class="stat-card"><div class="stat-icon" style="background:rgba(34,197,94,0.15);color:var(--success);"><i class="fas fa-user-check"></i></div><div class="stat-value">${oc}</div><div class="stat-label">مدربين متصلين الآن</div></div><div class="stat-card"><div class="stat-icon" style="background:rgba(245,158,11,0.15);color:var(--warning);"><i class="fas fa-film"></i></div><div class="stat-value">${vc}</div><div class="stat-label">فيديوهات</div></div><div class="stat-card"><div class="stat-icon" style="background:rgba(34,197,94,0.15);color:#4ade80;"><i class="fas fa-images"></i></div><div class="stat-value">${ic}</div><div class="stat-label">صور تدريبية</div></div><div class="stat-card"><div class="stat-icon" style="background:rgba(239,68,68,0.15);color:#f87171;"><i class="fas fa-file-pdf"></i></div><div class="stat-value">${pc}</div><div class="stat-label">ملفات PDF</div></div>`; } catch(e) {} }
+
+async function loadMaterials() { const list = document.getElementById('materialsList'); try { const s = await db.collection('materials').orderBy('createdAt','desc').get(); if(s.empty) { list.innerHTML = '<div class="empty-state"><i class="fas fa-folder-open"></i><p>لا توجد مواد تدريبية بعد</p></div>'; return; } let h = '<div class="materials-grid">'; s.forEach(doc => { const m=doc.data(), mid=doc.id; const icon = m.type==='video' ? 'fa-play-circle' : (m.type==='image' ? 'fa-image' : 'fa-file-pdf'); const typeLabel = m.type==='video' ? 'فيديو' : (m.type==='image' ? 'صورة' : 'PDF'); h += `<div class="material-card"><div class="material-thumb"><i class="fas ${icon}"></i><span class="type-badge ${m.type}">${typeLabel}</span></div><div class="material-info"><h3>${m.title}</h3><div class="material-meta"><span><i class="fas fa-calendar-alt"></i> ${formatDate(m.createdAt)}</span></div></div><div class="material-actions"><button class="btn btn-ghost btn-sm" onclick="viewMaterial('${mid}','${m.type}')"><i class="fas fa-eye"></i> عرض</button>${currentUserData.role==='manager'?` <button class="btn btn-ghost btn-sm" onclick="showViewers('${mid}','${m.title}')"><i class="fas fa-users"></i> المشاهدون</button><button class="btn btn-danger btn-sm" onclick="deleteMaterial('${mid}')"><i class="fas fa-trash"></i></button>`:''}</div></div>`; }); h += '</div>'; list.innerHTML = h; } catch(e) { list.innerHTML = `<div class="empty-state"><i class="fas fa-exclamation-triangle" style="color:var(--warning)"></i><p>خطأ في تحميل المواد: ${e.message}</p></div>`; } }
+
+const uploadZone = document.getElementById('uploadZone'), fileInput = document.getElementById('fileInput');
+uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('dragover'); });
+uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('dragover'));
+uploadZone.addEventListener('drop', e => { e.preventDefault(); uploadZone.classList.remove('dragover'); if(e.dataTransfer.files.length>0) { selectedFile=e.dataTransfer.files[0]; showSelectedFile(); } });
+fileInput.addEventListener('change', () => { if(fileInput.files.length>0) { selectedFile=fileInput.files[0]; showSelectedFile(); } });
+function showSelectedFile() { document.getElementById('fileName').textContent='الملف المختار: '+selectedFile.name; document.getElementById('fileName').classList.add('show'); }
+
+async function handleUpload() {
+    const title = document.getElementById('materialTitle').value.trim();
+    if(!title) { showToast('يرجى إدخال عنوان المادة', 'error'); return; }
+    if(!selectedFile) { showToast('يرجى اختيار ملف للرفع', 'error'); return; }
+    let displayType = 'pdf';
+    if(selectedFile.type.startsWith('video/')) displayType = 'video';
+    else if(selectedFile.type.startsWith('image/')) displayType = 'image';
+    else if(selectedFile.type === 'application/pdf') displayType = 'pdf';
+    else { showToast('نوع الملف غير مدعوم (ارفع فيديو، صورة، أو PDF)', 'error'); return; }
+    
+    const progressWrap = document.getElementById('progressWrap'), progressFill = document.getElementById('progressFill'), progressText = document.getElementById('progressText'), uploadBtn = document.getElementById('uploadBtn');
+    progressWrap.classList.add('active'); progressFill.style.width = '20%'; progressText.textContent = 'جاري الرفع...'; uploadBtn.disabled = true; uploadBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> جاري الرفع...';
+    try {
+        const formData = new FormData(); formData.append('file', selectedFile); formData.append('upload_preset', UPLOAD_PRESET); formData.append('folder', 'k_aura_materials');
+        const response = await fetch(`https://api.cloudinary.com/v1_1/${CLOUD_NAME}/auto/upload`, { method: 'POST', body: formData });
+        progressFill.style.width = '80%'; const data = await response.json();
+        if(!response.ok) { const errorMsg = data.error && data.error.message ? data.error.message : 'Upload failed'; throw new Error(errorMsg); }
+        progressFill.style.width = '100%';
+        await db.collection('materials').add({ title, type: displayType, fileName: selectedFile.name, downloadUrl: data.secure_url, publicId: data.public_id, uploadedBy: currentUserData.uid, uploaderName: currentUserData.name, createdAt: firebase.firestore.FieldValue.serverTimestamp(), fileSize: selectedFile.size });
+        showToast('تم رفع المادة بنجاح'); document.getElementById('materialTitle').value = ''; selectedFile = null; document.getElementById('fileName').classList.remove('show'); fileInput.value = ''; progressText.textContent = 'تم الرفع بنجاح!';
+        setTimeout(() => { progressWrap.classList.remove('active'); progressFill.style.width = '0%'; }, 1500); uploadBtn.disabled = false; uploadBtn.innerHTML = '<i class="fas fa-upload"></i> رفع المادة'; loadMaterials();
+    } catch(e) { console.error('خطأ:', e); showToast('خطأ: ' + e.message, 'error'); progressWrap.classList.remove('active'); uploadBtn.disabled = false; uploadBtn.innerHTML = '<i class="fas fa-upload"></i> رفع المادة'; }
+}
+
+async function viewMaterial(materialId, type) { 
+    try { 
+        const doc = await db.collection('materials').doc(materialId).get(); 
+        if(!doc.exists) return; 
+        const m = doc.data(); 
+        let b = ''; 
+        if(type === 'video') {
+            b = `<div class="video-player-wrap" oncontextmenu="return false;"><video controls controlsList="nodownload" disablePictureInPicture autoplay src="${m.downloadUrl}" style="width:100%;"></video></div><h3 style="font-weight:700;">${m.title}</h3>`; 
+        } else if(type === 'image') {
+            b = `<div class="image-viewer-wrap" oncontextmenu="return false;"><img src="${m.downloadUrl}" alt="${m.title}" style="pointer-events:none;" /></div><h3 style="font-weight:700;margin-top:12px;">${m.title}</h3>`; 
+        } else { 
+            // تم حذف عارض جوجل تماماً لعدم استقراره. المتصفح نفسه هو اللي هيفتح الـ PDF.
+            let managerBtns = '';
+            if(currentUserData.role === 'manager') {
+                managerBtns = `<a href="${m.downloadUrl}" download="${m.fileName || 'document.pdf'}" class="btn btn-primary btn-sm" style="margin:5px;"><i class="fas fa-download"></i> تحميل على الجهاز</a>`;
+            }
+            b = `
+            <div style="text-align:center; margin-bottom:15px;">
+                <a href="${m.downloadUrl}" target="_blank" class="btn btn-ghost btn-sm" style="margin:5px;"><i class="fas fa-external-link-alt"></i> فتح في تاب جديد (مهم للموبايل)</a>
+                ${managerBtns}
+            </div>
+            <div class="pdf-viewer-wrap" oncontextmenu="return false;">
+                <iframe src="${m.downloadUrl}" class="pdf-embed" style="background:#525659;"></iframe>
+            </div>
+            <h3 style="font-weight:700;margin-top:12px;">${m.title}</h3>`; 
+        }
+        openModal(m.title, b); 
+        if(currentUserData.role === 'coach') { await db.collection('materials').doc(materialId).collection('views').doc(currentUserData.uid).set({ userId: currentUserData.uid, userName: currentUserData.name, viewedAt: firebase.firestore.FieldValue.serverTimestamp() }); } 
+    } catch(e) { showToast('حدث خطأ في عرض المادة', 'error'); } 
+}
+
+async function handleBackup() {
+    showToast('جاري تجهيز النسخة الاحتياطية وجمع الملفات... قد يستغرق ذلك بعض الوقت', 'info');
+    try {
+        const usersSnap = await db.collection('users').get();
+        const materialsSnap = await db.collection('materials').get();
+        let csvContent = '\uFEFF'; 
+        csvContent += "الاسم,البريد الإلكتروني,الصلاحية,الحالة,آخر ظهور\n";
+        usersSnap.forEach(d => {
+            const u = d.data();
+            csvContent += `${u.name},${u.email},${u.role === 'manager' ? 'مدير' : 'مدرب'},${u.active ? 'مفعل' : 'معطل'},${formatDate(u.lastSeen)}\n`;
+        });
+        const csvBlob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const zip = new JSZip();
+        zip.file("Coaches_Data.csv", csvBlob); 
+        const fetchPromises = [];
+        materialsSnap.forEach(d => {
+            const m = d.data();
+            const fileName = m.fileName || `${m.title}.${m.type === 'video' ? 'mp4' : m.type === 'image' ? 'jpg' : 'pdf'}`;
+            fetchPromises.push(
+                fetch(m.downloadUrl).then(res => { if(res.ok) return res.blob(); throw new Error('Failed'); }).then(blob => { zip.file(fileName, blob); }).catch(err => { zip.file(`${fileName}_ERROR.txt`, `Could not download: ${m.downloadUrl}`); })
+            );
+        });
+        await Promise.all(fetchPromises); 
+        const zipBlob = await zip.generateAsync({ type: "blob" });
+        const url = URL.createObjectURL(zipBlob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `K-Aura_Backup_${new Date().toISOString().split('T')[0]}.zip`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('تم تحميل النسخة الاحتياطية بنجاح', 'success');
+    } catch(e) {
+        console.error(e);
+        showToast('خطأ في التحميل: ' + e.message, 'error');
+    }
+}
+
+async function deleteMaterial(materialId) { openModal('تأكيد الحذف', `<p style="margin-bottom:16px;">هل أنت متأكد من حذف هذه المادة؟</p><div style="display:flex;gap:10px;"><button class="btn btn-danger" onclick="confirmDelete('${materialId}')"><i class="fas fa-trash"></i> نعم</button><button class="btn btn-ghost" onclick="closeModal()">إلغاء</button></div>`); }
+async function confirmDelete(materialId) { try { const vs = await db.collection('materials').doc(materialId).collection('views').get(); const batch = db.batch(); vs.forEach(d => batch.delete(d.ref)); await batch.commit(); await db.collection('materials').doc(materialId).delete(); closeModal(); showToast('تم حذف المادة'); loadMaterials(); } catch(e) { showToast('خطأ في الحذف: '+e.message, 'error'); } }
+
+async function showViewers(materialId, title) { try { const vs = await db.collection('materials').doc(materialId).collection('views').get(); const cs = await db.collection('users').where('role','==','coach').where('active','==',true).get(); const v=[]; vs.forEach(d => v.push(d.data())); const cids=new Set(v.map(x=>x.userId)); const nv=[]; cs.forEach(d => { if(!cids.has(d.id)) nv.push(d.data()); }); let h=''; if(v.length>0) { h+='<h4 style="font-weight:700;margin-bottom:8px;color:var(--success);"><i class="fas fa-check-circle"></i> شاهدوا</h4><div class="viewers-list">'; v.forEach(x => h+=`<div class="viewer-item"><span class="v-name">${x.userName}</span><span class="v-time">${formatDate(x.viewedAt)}</span></div>`); h+='</div>'; } if(nv.length>0) { h+='<h4 style="font-weight:700;margin:16px 0 8px;color:var(--danger);"><i class="fas fa-times-circle"></i> لم يشاهدوا</h4><div class="viewers-list">'; nv.forEach(c => h+=`<div class="not-viewed-item">${c.name}</div>`); h+='</div>'; } openModal('مشاهدو: '+title, h); } catch(e) {} }
+
+async function loadCoaches() { 
+    if(currentUserData.role!=='manager') return; 
+    const list=document.getElementById('coachesList'); 
+    if(coachesUnsubscribe) coachesUnsubscribe(); 
+    coachesUnsubscribe=db.collection('users').onSnapshot(snap => { 
+        if(snap.empty){ list.innerHTML='<div class="empty-state"><i class="fas fa-users"></i><p>لا يوجد مستخدمين</p></div>'; return; } 
+        let c=[]; snap.forEach(d=>c.push({uid:d.id,...d.data()})); 
+        let h='<div class="coaches-table-wrap"><table class="coaches-table"><thead><tr><th>الاسم</th><th>البريد</th><th>الصلاحية</th><th>حالة الدخول</th><th>إجراءات</th></tr></thead><tbody>'; 
+        c.forEach(x=>{ 
+            const onl=x.active&&isOnline(x.lastSeen); 
+            let statusText = '<span class="status-dot deactivated"></span> معطل'; 
+            if(x.active) { statusText = onl ? '<span class="status-dot online"></span> متصل الآن' : `<span class="status-dot offline"></span> آخر ظهور: ${formatDate(x.lastSeen)}`; } 
+            const roleText = x.role === 'manager' ? 'مدير' : 'مدرب'; 
+            const isSelf = x.uid === currentUserData.uid; 
+            h+=`<tr><td><div style="display:flex;align-items:center;gap:10px;"><div style="width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,var(--purple-dark),var(--purple));display:flex;align-items:center;justify-content:center;font-size:0.75rem;font-weight:700;">${getInitials(x.name)}</div><span style="font-weight:600;">${x.name}</span></div></td><td style="color:var(--text-muted);font-size:0.82rem;">${x.email}</td><td><span style="background:${x.role==='manager'?'var(--purple-glow)':'rgba(34,197,94,0.15)'};color:${x.role==='manager'?'var(--purple-light)':'var(--success)'};padding:4px 8px;border-radius:6px;font-size:0.75rem;">${roleText}</span></td><td style="font-size:0.82rem;">${statusText}</td><td><div class="coach-actions">${x.active?`<button class="btn btn-danger btn-sm" onclick="toggleCoachStatus('${x.uid}',false)"><i class="fas fa-ban"></i> تعطيل</button>`:`<button class="btn btn-success btn-sm" onclick="toggleCoachStatus('${x.uid}',true)"><i class="fas fa-check"></i> تفعيل</button>`}<button class="btn btn-ghost btn-sm" onclick="sendPasswordReset('${x.email}')"><i class="fas fa-key"></i> تغيير باسورد</button>${!isSelf ? `<button class="btn btn-danger btn-sm" onclick="deleteUserDoc('${x.uid}')"><i class="fas fa-user-times"></i> حذف</button>` : ''}</div></td></tr>`; 
+        }); 
+        h+='</tbody></table></div>'; list.innerHTML=h; 
+    }); 
+}
+
+function showAddUserModal() { 
+    openModal('إضافة مستخدم جديد', `
+        <div class="form-group"><label>الاسم</label><input type="text" id="nuN" class="form-input" placeholder="الاسم الكامل"></div>
+        <div class="form-group"><label>الايميل</label><input type="email" id="nuE" class="form-input" placeholder="example@gmail.com"></div>
+        <div class="form-group"><label>الباسورد (6 أحرف)</label><input type="password" id="nuP" class="form-input" placeholder="********"></div>
+        <div class="form-group"><label>الصلاحية</label><select id="nuR" class="form-input form-select"><option value="coach">مدرب (Coach)</option><option value="manager">مدير (Manager)</option></select></div>
+        <div style="display:flex;gap:10px;margin-top:16px;"><button class="btn btn-primary" onclick="createUser()"><i class="fas fa-user-plus"></i> إنشاء</button><button class="btn btn-ghost" onclick="closeModal()">إلغاء</button></div>
+    `); 
+}
+
+async function createUser() { 
+    const n=document.getElementById('nuN').value.trim(), e=document.getElementById('nuE').value.trim(), p=document.getElementById('nuP').value, r=document.getElementById('nuR').value; 
+    if(!n||!e||!p){showToast('يرجى ملأ جميع الحقول','error');return;} 
+    if(r === 'manager') {
+        try {
+            const managersSnap = await db.collection('users').where('role','==','manager').get();
+            if(managersSnap.size >= 4) { showToast('الحد الأقصى للمديرين هو 4','error'); return; }
+        } catch(err) { console.error(err); }
+    }
+    try {
+        const uc = await secondaryAuth.createUserWithEmailAndPassword(e, p);
+        await db.collection('users').doc(uc.user.uid).set({ name: n, email: e, role: r, active: true, createdAt: firebase.firestore.FieldValue.serverTimestamp(), lastSeen: firebase.firestore.FieldValue.serverTimestamp() });
+        await secondaryAuth.signOut();
+        closeModal();
+        showToast('تم إنشاء المستخدم بنجاح');
+        if(currentView === 'coachesView') loadCoaches();
+    } catch(err) { 
+        showToast('خطأ: ' + err.message, 'error'); 
+    }
+}
+
+async function toggleCoachStatus(uid, status) {
+    try {
+        await db.collection('users').doc(uid).update({ active: status });
+        showToast(status ? 'تم تفعيل المستخدم' : 'تم تعطيل المستخدم');
+    } catch(e) { showToast('خطأ', 'error'); }
+}
+
+async function deleteUserDoc(uid) {
+    if(uid === currentUserData.uid) {
+        showToast('لا يمكنك حذف حسابك!', 'error');
+        return;
+    }
+    openModal('تأكيد الحذف', `<p style="margin-bottom:16px;">سيتم حذف بيانات المستخدم من النظام ولن يتمكن من الدخول مجدداً.</p><p style="margin-bottom:16px;color:var(--warning);font-size:0.85rem;"><i class="fas fa-exclamation-triangle"></i> ملاحظة: لحذف حساب الدخول نفسه نهائياً، يجب حذف المستخدم من قسم Authentication في Firebase.</p><div style="display:flex;gap:10px;"><button class="btn btn-danger" onclick="confirmDeleteUser('${uid}')"><i class="fas fa-trash"></i> حذف البيانات</button><button class="btn btn-ghost" onclick="closeModal()">إلغاء</button></div>`);
+}
+
+async function confirmDeleteUser(uid) {
+    try {
+        await db.collection('users').doc(uid).delete();
+        closeModal();
+        showToast('تم حذف بيانات المستخدم بنجاح');
+    } catch(e) { 
+        showToast('خطأ في الحذف: '+e.message, 'error'); 
+    }
+}
+
+function sendPasswordReset(email) {
+    auth.sendPasswordResetEmail(email).then(() => showToast('تم إرسال رابط تغيير الباسورد')).catch(e => showToast('خطأ: '+e.message, 'error'));
+}
+
+function startChatListener() {
+    if(chatUnsubscribe) return;
+    const chatRef = db.collection('chat').orderBy('createdAt','desc').limit(50);
+    chatUnsubscribe = chatRef.onSnapshot(snap => {
+        const msgs = [];
+        snap.forEach(d => msgs.push({id: d.id, ...d.data()}));
+        msgs.reverse();
+        renderChat(msgs);
+    }, err => console.error("Chat Error:", err));
+}
+
+function renderChat(msgs) {
+    const container = document.getElementById('chatMessages');
+    container.innerHTML = msgs.map(m => {
+        const isMine = m.userId === currentUserData.uid;
+        return `<div class="chat-msg ${isMine ? 'mine' : 'other'}">
+            <div class="msg-header">
+                <span class="msg-sender">${m.userName}</span>
+                ${isMine ? `<button class="msg-delete-btn" onclick="deleteMsg('${m.id}')"><i class="fas fa-trash"></i></button>` : ''}
+            </div>
+            <div>${m.text}</div>
+            <div class="msg-time">${formatDate(m.createdAt)}</div>
+        </div>`;
+    }).join('');
+    container.scrollTop = container.scrollHeight;
+}
+
+async function sendMessage() {
+    const input = document.getElementById('chatInput');
+    const text = input.value.trim();
+    if(!text) return;
+    input.value = ''; 
+    
+    try {
+        await db.collection('chat').add({ 
+            text, 
+            userId: currentUserData.uid, 
+            userName: currentUserData.name, 
+            createdAt: firebase.firestore.FieldValue.serverTimestamp() 
+        });
+    } catch(e) { 
+        console.error('Send Message Error:', e);
+        showToast('خطأ في إرسال الرسالة: يرجى تعديل صلاحيات Firebase (اقرأ التعليمات بالأسفل)', 'error'); 
+    }
+}
+
+async function deleteMsg(id) {
+    try { await db.collection('chat').doc(id).delete(); } catch(e) {}
+}
+</script>
+</body>
+</html>
